@@ -1,0 +1,6 @@
+{
+  "name": "gnuboy",
+  "version": "1.0.0",
+  "description": "Game Boy / Game Boy Color core from retro-go (GPLv2)",
+  "build": { "flags": ["-O3"], "srcFilter": ["+<*.c>"], "libLDFMode": "off" }
+}

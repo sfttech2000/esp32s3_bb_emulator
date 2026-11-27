@@ -1,0 +1,10 @@
+{
+  "name": "nofrendo",
+  "version": "1.0.0",
+  "description": "NES core from retro-go (GPLv2)",
+  "build": {
+    "flags": ["-O3", "-Wno-array-bounds", "-Wno-error=format", "-Wno-format", "-I nes"],
+    "srcFilter": ["+<*.c>", "+<nes/*.c>", "+<mappers/*.c>"],
+    "libLDFMode": "off"
+  }
+}

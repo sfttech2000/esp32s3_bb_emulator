@@ -1,0 +1,10 @@
+{
+  "name": "smsplus",
+  "version": "1.0.0",
+  "description": "Master System / Game Gear / SG-1000 core from retro-go (GPLv2)",
+  "build": {
+    "flags": ["-O3", "-I cpu", "-I sound"],
+    "srcFilter": ["+<*.c>", "+<cpu/*.c>", "+<sound/*.c>"],
+    "libLDFMode": "off"
+  }
+}
