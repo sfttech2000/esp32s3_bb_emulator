@@ -2,6 +2,7 @@
 #include "hw.h"
 #include <PNGdec.h>
 #include <JPEGDEC.h>
+#include "logo_png.h"
 
 static bool exists(const String &p) {
   FILE *f = fopen(p.c_str(), "rb");
@@ -109,4 +110,24 @@ bool coverDraw(const String &file, int x, int y, int w, int h) {
   free(img);
   img = nullptr;
   return true;
+}
+
+// ---------------------------------------------------------------- the shop logo
+
+static int logoX, logoY;
+
+static int logoLine(PNGDRAW *d) {
+  static uint16_t line[SCREEN_W];
+  png->getLineAsRGB565(d, line, PNG_RGB565_BIG_ENDIAN, 0x00000000);
+  tft.pushImage(logoX, logoY + d->y, min(d->iWidth, SCREEN_W), 1, line);
+  return 1;
+}
+
+void drawLogo(int y) {
+  if (!png) png = new PNG();
+  if (png->openRAM((uint8_t *)LOGO_PNG, sizeof(LOGO_PNG), logoLine) != PNG_SUCCESS) return;
+  logoX = (SCREEN_W - png->getWidth()) / 2;
+  logoY = y;
+  png->decode(nullptr, 0);
+  png->close();
 }

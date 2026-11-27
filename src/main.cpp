@@ -359,7 +359,15 @@ void setup() {
   audioBegin();
   inputBegin();
 
-  bootMessage("Retro S3 v" FW_VERSION, "Reading microSD...", "");
+  // start screen: the shop logo, the name and version, while the card is read
+  tft.fillScreen(TFT_BLACK);
+  drawLogo(14);
+  tft.setTextDatum(MC_DATUM);
+  tft.setTextColor(TFT_WHITE, TFT_BLACK);
+  tft.drawString("Retro S3  v" FW_VERSION, SCREEN_W / 2, 186, 4);
+  tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  tft.drawString("Reading microSD...", SCREEN_W / 2, 216, 2);
+  uint32_t shownAt = millis();
   if (!sdBegin()) {
     bootMessage("No microSD", "Insert a FAT32 card with ROMs in /roms", "then press RESET");
     for (;;) { inputRead(); delay(20); }        // (keeps the serial test commands alive)
@@ -375,6 +383,7 @@ void setup() {
     bootMessage("No ROMs found", "Copy .gb .gbc .nes .sms .gg .sg (or .zip)", "to /roms on the microSD card");
     for (;;) { inputRead(); delay(20); }        // (keeps the serial test commands alive)
   }
+  do { inputRead(); delay(20); } while (millis() - shownAt < 1500);   // let the logo be seen on a quick card
   loadPathList(TAB_RECENT, "/sdcard/saves/recent.txt");
   loadPathList(TAB_FAVS, "/sdcard/saves/favorites.txt");
 }
