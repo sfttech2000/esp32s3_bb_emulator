@@ -120,6 +120,9 @@ void gnuboy_set_soundbuffer(void *buffer, size_t length);
 
 void gnuboy_get_time(int *day, int *hour, int *minute, int *second);
 void gnuboy_set_time(int day, int hour, int minute, int second);
+bool gnuboy_has_rtc(void);
+uint32_t gnuboy_rtc_seconds(void);
+void gnuboy_rtc_set_seconds(uint32_t t);
 int  gnuboy_get_hwtype(void);
 void gnuboy_set_hwtype(gb_hwtype_t type);
 int  gnuboy_get_palette(void);

@@ -520,6 +520,38 @@ void gnuboy_set_time(int day, int hour, int minute, int second)
 }
 
 
+bool gnuboy_has_rtc(void)
+{
+	return cart.has_rtc;
+}
+
+
+// The cartridge clock as seconds since its day 0 (the carry flag adds 365 days).
+uint32_t gnuboy_rtc_seconds(void)
+{
+	uint32_t d = cart.rtc.d + ((cart.rtc.flags & 0x80) ? 365 : 0);
+	return d * 86400 + cart.rtc.h * 3600 + cart.rtc.m * 60 + cart.rtc.s;
+}
+
+
+// Set the cartridge clock (seconds since day 0). Past 365 days the carry flag is set, as on
+// the real MBC3. A clock the game has stopped (halt flag) is left alone.
+void gnuboy_rtc_set_seconds(uint32_t t)
+{
+	if (!cart.has_rtc || (cart.rtc.flags & 0x40))
+		return;
+	uint32_t d = t / 86400;
+	t %= 86400;
+	cart.rtc.h = t / 3600;
+	cart.rtc.m = t / 60 % 60;
+	cart.rtc.s = t % 60;
+	cart.rtc.flags &= ~0x80;
+	if (d >= 365) cart.rtc.flags |= 0x80;
+	cart.rtc.d = d % 365;
+	cart.rtc.ticks = 0;
+}
+
+
 int gnuboy_get_hwtype(void)
 {
 	return hw.hwtype;

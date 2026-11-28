@@ -21,9 +21,9 @@ void gameHotkeys(uint32_t held) {
   videoNote(txt, 1500);
 }
 
-bool uiKeyboard(const char *title, String &text, const char *const rows[4], int maxLen) {
+bool uiKeyboard(const char *title, String &text, const char *const rows[], int maxLen, int pages) {
   const int x0 = 30, y0 = 92, cw = 26, ch = 24;
-  int cx = 0, cy = 0;
+  int cx = 0, cy = 0, page = 0;
   bool redraw = true;
   videoWaitIdle();
   tft.fillRect(10, 20, 300, 200, C_PANEL);
@@ -32,14 +32,17 @@ bool uiKeyboard(const char *title, String &text, const char *const rows[4], int 
   tft.setTextColor(C_ACCENT, C_PANEL);
   tft.drawString(title, SCREEN_W / 2, 26, 2);
   tft.setTextColor(C_DIM, C_PANEL);
-  tft.drawString("A type  B delete  + done  - cancel", SCREEN_W / 2, 198, 2);
+  tft.drawString(pages > 1 ? "A type B del Y abc/ABC/#  + done - cancel" : "A type  B delete  + done  - cancel",
+                 SCREEN_W / 2, 198, 2);
   waitRelease();
   for (;;) {
     if (redraw) {
       tft.fillRect(20, 48, 280, 30, TFT_BLACK);
       tft.setTextDatum(ML_DATUM);
       tft.setTextColor(TFT_WHITE, TFT_BLACK);
-      tft.drawString(text + "_", 26, 63, 4);
+      String shown = text + "_";                         // the end of a long text
+      while (shown.length() > 1 && tft.textWidth(shown, 4) > 268) shown.remove(0, 1);
+      tft.drawString(shown, 26, 63, 4);
       for (int r = 0; r < 4; r++)
         for (int c = 0; c < 10; c++) {
           bool sel = r == cy && c == cx;
@@ -47,8 +50,8 @@ bool uiKeyboard(const char *title, String &text, const char *const rows[4], int 
           tft.fillRect(x0 + c * cw, y0 + r * ch, cw - 2, ch - 2, bg);
           tft.setTextDatum(MC_DATUM);
           tft.setTextColor(sel ? TFT_BLACK : C_TEXT, bg);
-          char s[2] = {rows[r][c], 0};
-          tft.drawString(s[0] == ' ' ? "_" : s, x0 + c * cw + cw / 2 - 1, y0 + r * ch + ch / 2, 2);
+          char s[2] = {rows[page * 4 + r][c], 0};
+          tft.drawString(s[0] == ' ' ? "sp" : s, x0 + c * cw + cw / 2 - 1, y0 + r * ch + ch / 2, 2);
         }
       redraw = false;
     }
@@ -57,7 +60,8 @@ bool uiKeyboard(const char *title, String &text, const char *const rows[4], int 
     if (p & BTN_RIGHT) { cx = (cx + 1) % 10; redraw = true; }
     if (p & BTN_UP) { cy = (cy + 3) % 4; redraw = true; }
     if (p & BTN_DOWN) { cy = (cy + 1) % 4; redraw = true; }
-    if ((p & BTN_A) && (int)text.length() < maxLen) { text += rows[cy][cx]; redraw = true; }
+    if ((p & BTN_A) && (int)text.length() < maxLen) { text += rows[page * 4 + cy][cx]; redraw = true; }
+    if ((p & BTN_Y) && pages > 1) { page = (page + 1) % pages; redraw = true; }
     if ((p & BTN_B) && text.length()) { text.remove(text.length() - 1); redraw = true; }
     if (p & BTN_START) { text.trim(); waitRelease(); return text.length() > 0; }
     if (p & BTN_SELECT) { waitRelease(); return false; }

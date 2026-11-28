@@ -21,6 +21,9 @@ No games are included: put ROMs you are entitled to use on the microSD card.
 - Cheats: a built-in pack of 80,000+ cheats for 4,600+ games (libretro-database), found by the ROM's
   CRC32 or by name; codes can also be typed in (Game Genie, GameShark, Action Replay, `address:value`)
 - The pad stays connected between games; a BT button switches Bluetooth on and off
+- Game clocks (Pokemon Gold / Silver / Crystal ...) keep time while the console is off: the time is
+  fetched over Wi-Fi at power-on (then Wi-Fi goes off again); R2 / L2 in the game list opens the
+  Wi-Fi screen
 
 Button guide (Thai): see the installer's [guide.txt](https://sfttech2000.github.io/retro-s3-flasher/guide.txt).
 

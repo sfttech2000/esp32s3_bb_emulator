@@ -7,6 +7,7 @@
 #include <dirent.h>
 #include <vector>
 #include "hw.h"
+#include "clock.h"
 #include "ui.h"
 #include "emu.h"
 #include "rom.h"
@@ -258,6 +259,8 @@ static void drawHeader(int sys) {
 
 #define SEARCH_X 120
 #define SEARCH_W 34
+#define CLOCK_X 160
+#define CLOCK_W 60
 
 static void drawFooter(int sys, int idx) {
   tft.fillRect(0, SCREEN_H - 20, SCREEN_W, 20, 0x2104);
@@ -282,6 +285,16 @@ static void drawFooter(int sys, int idx) {
   tft.setTextDatum(MC_DATUM);
   tft.setTextColor(TFT_BLACK, 0x07FF);
   tft.drawString("+", sx + SEARCH_W - 9, SCREEN_H - 10, 2);
+  // Clock button (tap it, or press L2 / R2): the time from the internet, or "Wi-Fi" when unknown
+  String clk = clockText();
+  uint16_t cc = clk.length() ? 0x3666 : TFT_DARKGREY;
+  tft.fillRoundRect(CLOCK_X, sy, CLOCK_W, 18, 4, cc);
+  tft.setTextColor(TFT_WHITE, cc);
+  tft.setTextDatum(ML_DATUM);
+  tft.drawString(clk.length() ? clk : String("WiFi"), CLOCK_X + 4, SCREEN_H - 10, 2);
+  tft.setTextColor(TFT_BLACK, cc);                         // the pad button that opens it
+  tft.setTextDatum(MR_DATUM);
+  tft.drawString("R2", CLOCK_X + CLOCK_W - 4, SCREEN_H - 10, 2);
   tft.setTextColor(TFT_LIGHTGREY, 0x2104);
   tft.setTextDatum(MR_DATUM);
   char buf[32];
@@ -335,6 +348,7 @@ static void play(int sys, int idx) {
   String full = String("/sdcard") + rom;
   Serial.printf("Play %s (heap %u, psram %u)\n", full.c_str(), ESP.getFreeHeap(), ESP.getFreePsram());
   keepMagic = 0x5EC0DE; keepSys = sys; keepIdx = idx;
+  clockStop();                                            // the games need Wi-Fi's memory
   uiMessage(systems[real].name, "Loading...", systems[real].color);
   waitRelease();
   switch (systems[real].core) {
@@ -348,7 +362,10 @@ static void play(int sys, int idx) {
   // The cores hand their memory back, so the launcher carries on and the pad stays connected.
   // A few small buffers leak per game though: start clean when memory runs low.
   Serial.printf("Back (heap %u, psram %u)\n", ESP.getFreeHeap(), ESP.getFreePsram());
-  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < 80 * 1024 || ESP.getFreePsram() < 2 * 1024 * 1024) ESP.restart();
+  if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < 80 * 1024 || ESP.getFreePsram() < 2 * 1024 * 1024) {
+    clockKeepForRestart();
+    ESP.restart();
+  }
 }
 
 void setup() {
@@ -373,6 +390,7 @@ void setup() {
   tft.setTextColor(TFT_DARKGREY, TFT_BLACK);
   tft.drawString("Reading microSD...", SCREEN_W / 2, SCREEN_H / 2 + 40, 2);
   shownAt = millis();
+  clockBegin();                                           // fetch the time meanwhile (saved Wi-Fi)
   if (!sdBegin()) {
     bootMessage("No microSD", "Insert a FAT32 card with ROMs in /roms", "then press RESET");
     for (;;) { inputRead(); delay(20); }        // (keeps the serial test commands alive)
@@ -494,7 +512,14 @@ void loop() {
   int tx, ty;
   bool tapped = touchTapped(tx, ty) && ty >= SCREEN_H - 40;
   bool tapBT = tapped && tx < 110;
-  bool tapSearch = tapped && tx >= SEARCH_X - 6 && tx < SEARCH_X + SEARCH_W + 6;
+  bool tapSearch = tapped && tx >= SEARCH_X - 6 && tx < SEARCH_X + SEARCH_W + 3;
+  bool tapClock = tapped && tx >= CLOCK_X - 3 && tx < CLOCK_X + CLOCK_W + 6;
+  if ((p & BTN_FF) || tapClock) {                        // L2 / R2 or the clock: Wi-Fi time screen
+    clockMenu();
+    full = true;
+    return;
+  }
+  clockPoll();
   if ((p & BTN_START) || tapSearch) {                     // + or the magnifier: search every system
     static const char *const rows[] = {"ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ0123", "456789 -.'"};
     String q = sys == TAB_SEARCH ? searchText : String("");

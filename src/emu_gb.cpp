@@ -4,6 +4,7 @@ extern "C" {
 }
 #include "emu.h"
 #include "hw.h"
+#include "clock.h"
 #include "ui.h"
 #include "rom.h"
 #include "cheats.h"
@@ -109,6 +110,35 @@ void runGB(const char *path) {
   gnuboy_load_state(resume.c_str());
   cheatsLoad(path, {'G', cheatRam, cheatRom});
 
+  // Game clock (Pokemon Gold/Silver/Crystal...): <name>.rtc keeps the real time and the game
+  // clock of the last save. With the real time known, the clock moves on by the time the
+  // console was off; otherwise it carries on from where it was.
+  const bool hasRtc = gnuboy_has_rtc();
+  String rtcFile = savePath(path, "rtc");
+  long long rtcBase = 0;                                    // real time at rtcStart
+  uint32_t rtcStart = millis();
+  if (hasRtc) {
+    long long t = 0;
+    unsigned long c = 0;
+    FILE *f = fopen(rtcFile.c_str(), "r");
+    bool have = f && fscanf(f, "%lld %lu", &t, &c) == 2;
+    if (f) fclose(f);
+    if (have) {
+      long long off = clockValid() ? max(0LL, (long long)clockNow() - t) : 0;
+      gnuboy_rtc_set_seconds(c + off);
+      Serial.printf("game clock: +%lld s while off\n", off);
+    }
+    rtcBase = clockValid() ? (long long)clockNow() : have ? t : 0;
+  }
+  auto saveBattery = [&]() {
+    gnuboy_save_sram(sram.c_str(), false);
+    if (!hasRtc || !rtcBase) return;
+    FILE *f = fopen(rtcFile.c_str(), "w");
+    if (!f) return;
+    fprintf(f, "%lld %lu\n", rtcBase + (millis() - rtcStart) / 1000, (unsigned long)gnuboy_rtc_seconds());
+    fclose(f);
+  };
+
   MenuOption opts[] = {{"Palette", &palette, GB_PALETTE_COUNT, paletteName}};
   int optCount = gnuboy_get_hwtype() == GB_HW_CGB ? 0 : 1;   // colour games bring their own palette
   FramePacer pacer(60);
@@ -121,7 +151,7 @@ void runGB(const char *path) {
     uint32_t b = inputRead();
     gameHotkeys(b);
     if (b & BTN_MENU) {
-      if (gnuboy_sram_dirty()) gnuboy_save_sram(sram.c_str(), false);
+      if (gnuboy_sram_dirty() || hasRtc) saveBattery();
       int oldPal = palette;
       int act = gameMenu(path, opts, optCount);
       if (palette != oldPal) {
@@ -166,9 +196,9 @@ void runGB(const char *path) {
 
     // Battery save a few seconds after the game last wrote to it
     if (gnuboy_sram_dirty()) {
-      if (++sramTimer > 300) { gnuboy_save_sram(sram.c_str(), false); sramTimer = 0; }
+      if (++sramTimer > 300) { saveBattery(); sramTimer = 0; }
     } else sramTimer = 0;
   }
-  if (gnuboy_sram_dirty()) gnuboy_save_sram(sram.c_str(), false);
+  if (gnuboy_sram_dirty() || hasRtc) saveBattery();       // (the clock is saved even without a game save)
   cleanup();
 }

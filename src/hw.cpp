@@ -160,6 +160,24 @@ static void pollSerial() {
       }
     }
     else if (sscanf(line, "d %99[^\n]", path) == 1) Serial.println(SD_MMC.remove(path) ? "deleted" : "ERR delete");
+    else if (sscanf(line, "g %99[^\n]", path) == 1) {    // "g <path>": send a file as "FILE <size>" + bytes
+      String full = String("/sdcard") + path;
+      FILE *f = fopen(full.c_str(), "rb");
+      if (!f) { Serial.println("ERR open"); continue; }
+      fseek(f, 0, SEEK_END);
+      long n = ftell(f);
+      fseek(f, 0, SEEK_SET);
+      Serial.printf("FILE %ld\n", n);
+      static uint8_t buf[1024];
+      size_t got;
+      while ((got = fread(buf, 1, sizeof(buf), f)) > 0) Serial.write(buf, got);
+      fclose(f);
+    }
+    else if (line[0] == 'T' && line[1] == ' ') {          // "T <unix time>": set the clock (0 = unknown)
+      struct timeval tv = {(time_t)atoll(line + 2), 0};
+      settimeofday(&tv, nullptr);
+      Serial.printf("time %ld\n", (long)time(nullptr));
+    }
     else if (sscanf(line, "k %11s %d", name, &ms) >= 1) {
       static const char *names[] = {"up", "down", "left", "right", "a", "b", "start", "select", "x", "y", "l", "r", "menu", "ff"};
       for (int i = 0; i < 14; i++)
