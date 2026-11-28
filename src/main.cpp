@@ -290,11 +290,16 @@ static void drawFooter(int sys, int idx) {
   uint16_t cc = clk.length() ? 0x3666 : TFT_DARKGREY;
   tft.fillRoundRect(CLOCK_X, sy, CLOCK_W, 18, 4, cc);
   tft.setTextColor(TFT_WHITE, cc);
-  tft.setTextDatum(ML_DATUM);
-  tft.drawString(clk.length() ? clk : String("WiFi"), CLOCK_X + 4, SCREEN_H - 10, 2);
-  tft.setTextColor(TFT_BLACK, cc);                         // the pad button that opens it
-  tft.setTextDatum(MR_DATUM);
-  tft.drawString("R2", CLOCK_X + CLOCK_W - 4, SCREEN_H - 10, 2);
+  if (clk.length()) {                                      // time known: just the time
+    tft.setTextDatum(MC_DATUM);
+    tft.drawString(clk, CLOCK_X + CLOCK_W / 2, SCREEN_H - 10, 2);
+  } else {                                                 // "WiFi" + the pad button that opens it
+    tft.setTextDatum(ML_DATUM);
+    tft.drawString("WiFi", CLOCK_X + 4, SCREEN_H - 10, 2);
+    tft.setTextColor(TFT_BLACK, cc);
+    tft.setTextDatum(MR_DATUM);
+    tft.drawString("R2", CLOCK_X + CLOCK_W - 4, SCREEN_H - 10, 2);
+  }
   tft.setTextColor(TFT_LIGHTGREY, 0x2104);
   tft.setTextDatum(MR_DATUM);
   char buf[32];
